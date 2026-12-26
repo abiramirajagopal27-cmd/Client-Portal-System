@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Client Portal System</title>
+<meta name="claude:search" content="Demo client portal (CRM) with client and admin views: projects, documents, support tickets, invoices and messages. Blue and white sidebar layout with dark mode. All data is sample data.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--b:#0EA5E9;--bg:#F4F9FD;--c:#fff;--t:#0b2942;--l:#d5e6f3;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1a29;--c:#11273b;--t:#e6f3fc;--l:#24445f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0a1a29;--c:#11273b;--t:#e6f3fc;--l:#24445f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--t)}
+button,input,select{font:inherit;padding:8px 12px;border:1px solid var(--l);border-radius:6px;background:var(--c);color:var(--t)}
+button{cursor:pointer;background:var(--b);border-color:var(--b);color:#062338;font-weight:600}
+#app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+nav{background:var(--c);border-right:1px solid var(--l);padding:16px}nav a{display:block;padding:9px;color:var(--t);text-decoration:none;border-radius:6px}nav a.on{background:var(--b);color:#062338}
+header{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap}main{padding:20px;min-width:0}
+.box{background:var(--c);border:1px solid var(--l);border-radius:10px;padding:16px;margin-bottom:14px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--l)}
+form{display:flex;gap:8px;flex-wrap:wrap}progress{accent-color:var(--b);width:140px}
+#login{max-width:340px;margin:10vh auto;padding:16px}#login input,#login button{width:100%;margin-top:8px}
+#menu{display:none}[hidden]{display:none!important}
+@media(max-width:700px){#app{display:block}nav{display:none}nav.open{display:block}#menu{display:inline}}
+</style></head><body>
+<form id="login" class="box"><h1>Client Portal</h1><input id="em" type="email" value="john@company.com" aria-label="Email"><input id="pw" type="password" value="client123" aria-label="Password"><button>Log in</button>
+<p id="err">Demo client: john@company.com / client123<br>Demo admin: admin@portal.com / admin123</p><input id="rn" placeholder="Name (to register)"><button type="button" id="reg">Register</button></form>
+<div id="app" hidden><nav></nav><main><header><button id="menu">☰ Menu</button><strong id="who"></strong><span><button id="dark">Dark mode</button> <button id="out">Log out</button></span></header><div id="view"></div></main></div>
+<script>
+// Sample data. Simulated login only: this is not real security.
+let db={
+users:[{id:1,name:"John Smith",email:"john@company.com",pw:"client123",company:"Tech Solutions Inc.",phone:"+1 555-0101",status:"active"},{id:2,name:"Sarah Johnson",email:"sarah@design.com",pw:"client123",company:"Creative Design Agency",phone:"+1 555-0102",status:"active"},{id:0,name:"Admin",email:"admin@portal.com",pw:"admin123",admin:true}],
+projects:[{client:1,name:"Website Redesign",status:"in progress",progress:75,due:"2027-01-20"},{client:2,name:"Brand Kit",status:"planning",progress:20,due:"2027-02-15"}],
+documents:[{client:1,name:"Proposal.txt",date:"2026-12-01",size:"1 KB"}],
+tickets:[{client:1,subject:"Homepage image not loading",priority:"high",status:"open"}],
+invoices:[{client:1,number:"INV-001",amount:1200,due:"2026-12-15",status:"paid"},{client:1,number:"INV-002",amount:800,due:"2027-01-10",status:"unpaid"}],
+messages:[{client:1,from:"Account manager",text:"The design draft is ready for review."}]};
+try{db=JSON.parse(localStorage.getItem("portal"))||db}catch(e){}
+const save=()=>{try{localStorage.setItem("portal",JSON.stringify(db))}catch(e){}};
+const $=s=>document.querySelector(s),esc=v=>String(v).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+let me=null;const files={};
+const pages=["dashboard","profile","projects","documents","support","invoices","messages"];
+const mine=k=>db[k].filter(x=>me.admin||x.client===me.id);
+const cname=id=>(db.users.find(u=>u.id===id)||{}).name||"";
+const table=(head,rows)=>`<div class="box">${rows.length?`<table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`:"Nothing here yet."}</div>`;
+const who=()=>me.admin?`<select name="client">${db.users.filter(u=>!u.admin).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>`:"";
+const form=(k,inner,label)=>`<form class="box" data-k="${k}">${who()}${inner}<button>${label}</button></form>`;
+const act=(k,x,label)=>`<button data-a="${k}" data-i="${db[k].indexOf(x)}">${label}</button>`;
+const field=(n,p,t="text")=>`<input name="${n}" type="${t}" placeholder="${p}" aria-label="${p}" required>`;
+const views={
+dashboard(){const due=mine("invoices").filter(i=>i.status!=="paid").reduce((s,i)=>s+i.amount,0);
+return table(["Overview","Count"],[["Projects",mine("projects").length],["Open tickets",mine("tickets").filter(t=>t.status==="open").length],["Documents",mine("documents").length],["Unpaid amount","$"+due],...(me.admin?[["Clients",db.users.length-1]]:[])])+`<h3>Recent messages</h3>`+table(["From","Message"],mine("messages").slice(-3).map(m=>[esc(m.from),esc(m.text)]))+`<div class="box"><a href="#support"><button>New ticket</button></a> <a href="#messages"><button>Send message</button></a></div>`},
+profile(){if(me.admin)return `<h3>Clients</h3>`+table(["Name","Company","Email","Status",""],db.users.filter(u=>!u.admin).map(u=>[esc(u.name),esc(u.company),esc(u.email),u.status,act("users",u,"Toggle status")]));
+return `<form class="box" data-k="profile">${["name","company","phone"].map(n=>`<input name="${n}" value="${esc(me[n])}" aria-label="${n}" required>`).join("")}<label><input type="checkbox" name="alerts" ${me.alerts?"checked":""}> Email updates</label><button>Save profile</button></form>`},
+projects(){return (me.admin?form("projects",field("name","Project name")+field("due","Due date","date"),"Add project"):"")+table(["Project","Client","Status","Progress","Due",""],mine("projects").map(p=>[esc(p.name),esc(cname(p.client)),p.status,`<progress max="100" value="${p.progress}"></progress> ${p.progress}%`,p.due,me.admin?act("projects",p,"+10%"):""]))},
+documents(){return form("documents",`<input name="file" type="file" required>`,"Upload")+table(["File","Client","Date","Size",""],mine("documents").map(d=>[esc(d.name),esc(cname(d.client)),d.date,d.size,act("documents",d,"Download")]))},
+support(){return (me.admin?"":form("tickets",field("subject","Describe the problem")+`<select name="priority"><option>low</option><option>medium</option><option>high</option></select>`,"Submit ticket"))+`<input id="q" placeholder="Search tickets">`+table(["Subject","Client","Priority","Status",""],mine("tickets").map(t=>[esc(t.subject),esc(cname(t.client)),t.priority,t.status,me.admin?act("tickets",t,t.status==="open"?"Resolve":"Reopen"):""]))},
+invoices(){return (me.admin?form("invoices",field("amount","Amount","number")+field("due","Due date","date"),"Create invoice"):"")+table(["Invoice","Client","Amount","Due","Status"],mine("invoices").map(i=>[i.number,esc(cname(i.client)),"$"+i.amount,i.due,i.status]))},
+messages(){return table(["Client","From","Message"],mine("messages").map(m=>[esc(cname(m.client)),esc(m.from),esc(m.text)]))+form("messages",field("text","Write a message"),"Send")}};
+function render(){if(!me)return;const p=pages.includes(location.hash.slice(1))?location.hash.slice(1):"dashboard";
+$("nav").innerHTML=`<h3>${me.admin?"Admin panel":"Client Portal"}</h3>`+pages.map(x=>`<a href="#${x}" class="${x===p?"on":""}">${me.admin&&x==="profile"?"Clients":x[0].toUpperCase()+x.slice(1)}</a>`).join("");
+$("#who").textContent=me.name;$("#view").innerHTML=views[p]()}
+function enter(u){me=u;$("#login").hidden=true;$("#app").hidden=false;location.hash="dashboard";render()}
+$("#login").onsubmit=e=>{e.preventDefault();const u=db.users.find(u=>u.email===$("#em").value&&u.pw===$("#pw").value);u?enter(u):$("#err").textContent="Wrong email or password. Check both and try again."};
+$("#reg").onclick=()=>{const email=$("#em").value,name=$("#rn").value.trim();if(!name||!email||!$("#pw").value||db.users.some(u=>u.email===email)){$("#err").textContent="Enter a name, a new email and a password.";return}const u={id:Date.now(),name,email,pw:$("#pw").value,company:"-",phone:"-",status:"active"};db.users.push(u);save();enter(u)};
+$("#view").onsubmit=e=>{e.preventDefault();const f=e.target,k=f.dataset.k,d=Object.fromEntries(new FormData(f));
+if(k==="profile"){Object.assign(me,d,{alerts:!!d.alerts})}else{d.client=me.admin?+d.client:me.id;
+if(k==="documents"){const x=d.file;files[x.name]=x;d.name=x.name;d.size=Math.ceil(x.size/1024)+" KB";d.date=new Date().toISOString().slice(0,10);delete d.file}
+if(k==="tickets")d.status="open";if(k==="projects")Object.assign(d,{status:"planning",progress:0});
+if(k==="invoices")Object.assign(d,{amount:+d.amount,status:"unpaid",number:"INV-00"+(db.invoices.length+1)});
+if(k==="messages")d.from=me.name;db[k].push(d)}save();render()};
+$("#view").onclick=e=>{const{a,i}=e.target.dataset;if(!a)return;const x=db[a][i];
+if(a==="documents"){const l=document.createElement("a");l.href=URL.createObjectURL(files[x.name]||new Blob(["Sample document: "+x.name]));l.download=x.name;l.click();return}
+if(a==="users")x.status=x.status==="active"?"inactive":"active";if(a==="tickets")x.status=x.status==="open"?"resolved":"open";
+if(a==="projects"){x.progress=Math.min(100,x.progress+10);x.status=x.progress===100?"completed":"in progress"}save();render()};
+$("#view").oninput=e=>{if(e.target.id==="q")document.querySelectorAll("#view tr:not(:first-child)").forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()))};
+$("#menu").onclick=()=>$("nav").classList.toggle("open");
+$("#dark").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="dark"?"light":"dark"};
+$("#out").onclick=()=>{me=null;$("#app").hidden=true;$("#login").hidden=false};
+onhashchange=()=>{$("nav").classList.remove("open");render()};
+</script></body></html>
